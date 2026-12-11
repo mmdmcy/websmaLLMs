@@ -1,80 +1,55 @@
 # websmaLLMs
 
-Production notes for SEO and LLM discoverability:
+Static website that shows the results of the `smaLLMs` benchmark: the leaderboard, per-benchmark metrics, samples and coding-agent runs. Plain HTML, CSS and JavaScript, no dependencies, no build step beyond copying `public/`.
 
-- Public assets: `robots.txt`, `sitemap.xml`, `sitemap_index.xml`, `llms.txt`, social images.
-- Headers via `public/_headers` for Cloudflare Pages and `vercel.json` for Vercel: global `X-Robots-Tag: index, follow`, CSP, HSTS, frame protection, and `noindex` for auth-like routes.
-- Only submit `https://smallms.com/sitemap_index.xml` in GSC.
-- Update `<lastmod>` in sitemaps when content changes.
-- Keep canonical URLs at apex domain without trailing slash.
+The whole site is the `public/` folder.
 
-## Session workflow
 
-This site now consumes the exported benchmark session bundle from `smaLLMs`.
+## Layout
 
-Primary file:
+- `public/index.html`, `public/css/style.css`: The page and its styles.
+- `public/js/`: The modules: loading and checking the data feeds, the session view, the explorers, the SVG charts, and HTML building that escapes every value.
+- `public/data/`: The exported benchmark feeds the page reads.
+- `public/fonts/`: IBM Plex Mono, served from the site (SIL Open Font License).
+- `public/robots.txt`, `sitemap.xml`, `sitemap_index.xml`, `llms.txt`, `llms-full.txt`: Discovery files.
+- `public/_headers`, `vercel.json`: HTTP headers for Cloudflare Pages and Vercel. The Content-Security-Policy allows scripts only from this site.
+- `docs/`: [SEO and discoverability](docs/seo.md), [data](docs/data.md).
 
-- `public/data/latest-session.json`
 
-Agent harness file:
+## Status
 
-- `public/data/agent-harness/latest.json`
+| Check                                       | Linux |
+|---------------------------------------------|-------|
+| `node --check` on all 10 JavaScript modules | Y     |
+| JSON parses, all 20 JSON files              | Y     |
+| `npm run build` (in a scratch copy)         | Y     |
+| The local preview serves the page (200)     | Y     |
+| The page in a browser, with each view       | N     |
+| The deployed site                           | N     |
 
-Codex reasoning-effort file:
+N: not run.
 
-- `public/data/reasoning-efforts/latest.json`
 
-The benchmark repo can mirror that file automatically when it exports a run:
+## Use
 
-- `../smaLLMs/website_exports/latest/session.json`
-- mirrored to `public/data/latest-session.json`
-- mirrored agent-harness summaries to `public/data/agent-harness/latest.json`
-- mirrored Codex reasoning-effort sweeps to `public/data/reasoning-efforts/latest.json`
-
-The UI supports two data paths:
-
-- auto-load the mirrored `public/data/latest-session.json`
-- manually import any exported `session.json` from the toolbar
-
-## What the site renders
-
-The session bundle is intentionally dense. The site reads and displays:
-
-- run metadata and reproducibility info
-- leaderboard rows across all models
-- per-benchmark coverage and metric matrix
-- per-evaluation metrics and artifact paths
-- sample-level prompt, response, parsed answer, correctness, latency, tokens, and raw provider metadata
-- coding-agent harness summaries with findings, pass/fail, duration, reported token usage, peak RSS, changed files, and quality signals
-- Codex model/effort sweeps with per-variant pass rate, duration, reported tokens, file-scope signals, and explicit temperature metadata
-
-## Stack
-
-Plain HTML, CSS and JavaScript (native ES modules), with no dependencies, no npm packages and no build tool.
-The whole site is the `public/` folder:
-
-- `public/index.html`: the page, its SEO meta and the static header
-- `public/css/style.css`: all styles
-- `public/js/`: `main.js` (state, loading, controls), `data.js` (loading and checking the three JSON feeds),
-  `feeds.js` (agent harness and reasoning-effort panels), `session.js` (summary, charts, leaderboard, matrix,
-  environment, archive), `explorers.js` (evaluation and sample explorers), `charts.js` (the two SVG charts),
-  `parts.js` (shared blocks), `format.js` (formatting), `html.js` (HTML building that escapes every value),
-  `icons.js` (inline Lucide icons, ISC licence)
-- `public/fonts/`: IBM Plex Mono, served from this site (SIL Open Font License, `OFL.txt`)
-
-The Content-Security-Policy allows scripts only from this site, so the page has no inline scripts or inline event handlers.
-
-## Local preview
-
-No Node needed:
+Preview the site locally, without Node:
 
 ```sh
 python3 -m http.server --bind 127.0.0.1 --directory public 8000
 ```
 
-Then open http://127.0.0.1:8000.
+Open `http://127.0.0.1:8000`. The page loads `public/data/latest-session.json` when it is there, and a session file can also be imported from the toolbar. See [docs/data.md](docs/data.md).
 
-## Deploy
 
-Cloudflare Pages runs `npm run build`, which only copies `public/` into `dist/` (`rm`, `mkdir`, `cp`), and publishes `dist/`.
-`package.json` has no dependencies; it exists only to carry that build script.
+## Build
+
+```sh
+npm run build
+```
+
+The script copies `public/` into `dist/`. `package.json` has no dependencies. Cloudflare Pages runs the same script and publishes `dist/`.
+
+
+## License
+
+See [LICENSE](LICENSE).
