@@ -1,12 +1,14 @@
 # smaLLMs public benchmark dashboard
 
-> Public reports and visualizations for reproducible small-language-model benchmark runs.
+> Public reports and visualizations for reproducible small-language-model benchmark runs, built by Katteke (https://katteke.com).
 
 Public pages may be used for search, real-time AI answers, model training, summarization, and full reuse. Authentication and user-specific routes remain excluded.
 
 ## Resources
 
 - [Benchmark dashboard](https://smallms.com/)
+- [smaLLMs CLI on GitHub](https://github.com/mmdmcy/smaLLMs)
+- [Katteke](https://katteke.com/)
 - [Full public context](https://smallms.com/llms-full.txt)
 - [Sitemap](https://smallms.com/sitemap.xml)
 - [Robots and content signals](https://smallms.com/robots.txt)

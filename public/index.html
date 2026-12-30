@@ -11,44 +11,70 @@
     />
     <meta name="robots" content="index, follow" />
 
-  <!-- Canonical and hreflang (apex domain smallms.com; update if different) -->
-  <link rel="canonical" href="https://smallms.com" />
-  <link rel="alternate" href="https://smallms.com" hreflang="en" />
-  <link rel="alternate" href="https://smallms.com" hreflang="x-default" />
+  <!-- Canonical and hreflang (apex domain smallms.com) -->
+  <link rel="canonical" href="https://smallms.com/" />
+  <link rel="alternate" href="https://smallms.com/" hreflang="en" />
+  <link rel="alternate" href="https://smallms.com/" hreflang="x-default" />
 
     <!-- Favicon and social image -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta property="og:site_name" content="smaLLMs" />
     <meta property="og:title" content="smaLLMs - Small Language Model Benchmarking" />
-    <meta property="og:description" content="Benchmark and compare small LLMs with cost-aware insights and rich visualizations." />
+    <meta property="og:description" content="Benchmark and compare small LLMs (1B–7B) down to every prompt, response, latency trace, and cost metric." />
     <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://smallms.com" />
-    <meta property="og:image" content="https://smallms.com/og-image.svg" />
+    <meta property="og:url" content="https://smallms.com/" />
+    <meta property="og:image" content="https://smallms.com/og-card.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="smaLLMs — Small language model benchmarking platform by Katteke" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="smaLLMs - Small Language Model Benchmarking" />
-    <meta name="twitter:description" content="Benchmark and compare small LLMs with cost-aware insights and rich visualizations." />
-  <meta name="twitter:image" content="https://smallms.com/og-image.svg" />
+    <meta name="twitter:description" content="Benchmark and compare small LLMs (1B–7B) down to every prompt, response, latency trace, and cost metric." />
+    <meta name="twitter:image" content="https://smallms.com/og-card.png" />
 
-    <!-- Organization + WebSite structured data -->
+    <!-- Structured data: WebSite + WebApplication linked to Katteke -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "Organization",
-        "name": "smaLLMs",
-  "url": "https://smallms.com",
-        "logo": "https://smallms.com/favicon.svg"
-      }
-    </script>
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "WebSite",
-        "name": "smaLLMs",
-  "url": "https://smallms.com",
-        "potentialAction": {
-          "@type": "SearchAction",
-          "target": "https://smallms.com/?q={search_term_string}",
-          "query-input": "required name=search_term_string"
-        }
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://smallms.com/#website",
+            "name": "smaLLMs",
+            "url": "https://smallms.com/",
+            "publisher": {
+              "@type": "Organization",
+              "@id": "https://katteke.com/#organization",
+              "name": "Katteke",
+              "url": "https://katteke.com"
+            }
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://smallms.com/#app",
+            "name": "smaLLMs",
+            "url": "https://smallms.com/",
+            "description": "Benchmarking platform for small language models (1B–7B) with prompt-level traces, latency, cost, and evaluation metrics.",
+            "applicationCategory": "DeveloperApplication",
+            "operatingSystem": "Any (Web Browser)",
+            "image": "https://smallms.com/og-card.png",
+            "publisher": {
+              "@type": "Organization",
+              "@id": "https://katteke.com/#organization",
+              "name": "Katteke",
+              "url": "https://katteke.com"
+            },
+            "sameAs": [
+              "https://github.com/mmdmcy/smaLLMs",
+              "https://github.com/mmdmcy/websmaLLMs"
+            ],
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "EUR"
+            }
+          }
+        ]
       }
     </script>
 
@@ -104,6 +130,9 @@
       <div class="region" id="agent-harness"></div>
       <div class="region" id="reasoning"></div>
       <div class="region" id="session"></div>
+      <footer class="region hero-status">
+        <span>Made by <a href="https://katteke.com">Katteke</a> · <a href="https://github.com/mmdmcy/smaLLMs">smaLLMs CLI on GitHub</a> · <a href="/llms.txt">llms.txt</a></span>
+      </footer>
     </div>
   </body>
 </html>
