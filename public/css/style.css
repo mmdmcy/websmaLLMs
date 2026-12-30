@@ -428,6 +428,7 @@ a:focus-visible,
 }
 
 .panel {
+  min-width: 0;
   padding: 16px;
   margin-bottom: 20px;
 }
@@ -1008,7 +1009,7 @@ a:focus-visible,
   .metadata-pairs,
   .hero-status,
   .filter-row {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .terminal-window__title,
