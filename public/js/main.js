@@ -28,31 +28,41 @@ import {
   SAMPLE_PAGE_SIZE,
   evaluationExplorer,
   evaluationItems,
+  evaluationMoreButton,
+  evaluationSlice,
   filterSamples,
   sampleCounts,
   sampleExplorer,
   sampleItems,
+  sampleMoreButton,
   sampleRecords,
+  sampleSlice,
   sortEvaluations,
 } from "./explorers.js";
 
 const $ = (id) => document.getElementById(id);
 
+const DEFAULT_FILTERS = { search: "", model: "all", benchmark: "all", outcome: "all" };
+
 const state = {
-  session: { data: null, source: null, isLoading: true, error: null },
+  session: { data: null, source: null, loadedAt: null, isLoading: true, error: null },
   agentHarness: { summary: null, source: null, isLoading: true, error: null },
   reasoning: { summary: null, source: null, isLoading: true, error: null },
   leaderboardSearch: "",
-  filters: { search: "", model: "all", benchmark: "all", outcome: "all" },
+  filters: { ...DEFAULT_FILTERS },
   visibleSamples: SAMPLE_PAGE_SIZE,
   visibleEvaluations: EVALUATION_PAGE_SIZE,
   // Derived from the loaded session once, then reused by the filters.
   derived: null,
 };
 
+let sessionRequestId = 0;
+let sessionAbort = null;
+const feedRequestIds = { agentHarness: 0, reasoning: 0 };
+
 function deriveSession(session) {
   const leaderboard = session.leaderboard;
-  const catalogKeys = [...new Set((session.catalog?.selected_benchmarks ?? []).map((entry) => entry.key).filter(Boolean))];
+  const catalogKeys = [...new Set((session.catalog?.selected_benchmarks ?? []).map((entry) => entry?.key).filter(Boolean))];
   const benchmarkOptions = catalogKeys.length > 0
     ? catalogKeys
     : [...new Set(session.evaluations.map((evaluation) => evaluation.benchmark_name).filter(Boolean))].sort();
@@ -76,12 +86,16 @@ function renderHero() {
 }
 
 function renderSessionStatus() {
-  const { data, isLoading, error } = state.session;
+  const { data, source, loadedAt, isLoading, error } = state.session;
   const parts = [];
   if (error) {
-    parts.push(html`<section class="panel panel--warning">
-      ${panelHeading("fileJson", "Session load warning")}
+    parts.push(html`<section class="panel panel--warning" role="alert">
+      <div class="panel-heading panel-heading--space">
+        <div class="panel-heading__title">${icon("fileJson")}<h2>Session load warning</h2></div>
+        ${reloadButton("reload-session", "Retry synced session")}
+      </div>
       <p>${error}</p>
+      ${data ? html`<p class="helper-copy">Showing preserved session from <strong>${source?.label ?? SESSION_PATH}</strong>${loadedAt ? ` (loaded ${formatDate(loadedAt)})` : ""}.</p>` : ""}
       <p class="helper-copy">
         You can still import any exported bundle manually. The expected file is \`website_exports/latest/session.json\` or the
         mirrored \`websmaLLMs/public/data/latest-session.json\`.
@@ -89,16 +103,16 @@ function renderSessionStatus() {
     </section>`);
   }
   if (isLoading && !data) {
-    parts.push(html`<section class="panel panel--centered">
+    parts.push(html`<section class="panel panel--centered" role="status">
       <div class="panel-heading">${icon("refreshCw", 18, "spin")}<h2>Loading benchmark session</h2></div>
       <p>Fetching \`/data/latest-session.json\` and validating the export contract.</p>
     </section>`);
   }
   if (!isLoading && !data) {
-    parts.push(html`<section class="panel panel--centered">
+    parts.push(html`<section class="panel panel--centered" role="status">
       ${panelHeading("database", "No session loaded")}
       <p>
-        Export a benchmark run from \`smaLLMs\`, or import a \`session.json\` file directly. The benchmark repo now mirrors the latest
+        Export a benchmark run from \`smaLLMs\`, or import a \`session.json\` file directly. The benchmark repo mirrors the latest
         session to \`websmaLLMs/public/data/latest-session.json\` by default when the sibling repo exists.
       </p>
       ${reloadButton("reload-session", "Retry synced session")}
@@ -164,65 +178,121 @@ function renderSamples() {
   setHtml($("sample-items"), sampleItems(filtered, state.visibleSamples));
 }
 
-function renderEvaluations() {
-  clearLazy("evaluations");
-  setHtml($("evaluation-items"), evaluationItems(state.derived.sortedEvaluations, state.visibleEvaluations));
+function appendNodes(container, markup) {
+  if (!container) return null;
+  const tpl = document.createElement("template");
+  setHtml(tpl.content, markup);
+  const firstNew = tpl.content.firstElementChild;
+  container.append(tpl.content);
+  return firstNew;
+}
+
+function appendSamples(prevVisible) {
+  const filtered = filteredSamples();
+  const list = $("sample-list");
+  if (!list) {
+    renderSamples();
+    return;
+  }
+  setHtml($("sample-counts"), sampleCounts(filtered.length, state.visibleSamples));
+  const firstNew = appendNodes(list, sampleSlice(filtered, prevVisible, state.visibleSamples));
+  setHtml($("sample-more"), sampleMoreButton(filtered.length, state.visibleSamples));
+  firstNew?.querySelector("summary")?.focus();
+}
+
+function appendEvaluations(prevVisible) {
+  const sorted = state.derived.sortedEvaluations;
+  const list = $("evaluation-list");
+  if (!list) {
+    clearLazy("evaluations");
+    setHtml($("evaluation-items"), evaluationItems(sorted, state.visibleEvaluations));
+    return;
+  }
+  const firstNew = appendNodes(list, evaluationSlice(sorted, prevVisible, state.visibleEvaluations));
+  setHtml($("evaluation-more"), evaluationMoreButton(sorted.length, state.visibleEvaluations));
+  firstNew?.querySelector("summary")?.focus();
 }
 
 // ---- loading ------------------------------------------------------------
 
-function applySession(data, source) {
-  Object.assign(state.session, { data, source, error: null });
-  state.derived = deriveSession(data);
+function commitSession(data, derived, source) {
+  Object.assign(state.session, { data, source, loadedAt: new Date().toISOString(), error: null });
+  state.derived = derived;
+  state.leaderboardSearch = "";
+  state.filters = { ...DEFAULT_FILTERS };
   state.visibleSamples = SAMPLE_PAGE_SIZE;
   state.visibleEvaluations = EVALUATION_PAGE_SIZE;
 }
 
-async function loadSession(readSession, source, keepOnError) {
+async function loadSession(readSession, source, keepOnError, abortController) {
+  const requestId = ++sessionRequestId;
+  sessionAbort?.abort();
+  sessionAbort = abortController ?? null;
+
   state.session.isLoading = true;
   renderSessionStatus();
   try {
-    applySession(await readSession(), source);
+    const nextData = await readSession();
+    if (requestId !== sessionRequestId) return;
+    const nextDerived = deriveSession(nextData);
+    commitSession(nextData, nextDerived, source);
     renderSession();
   } catch (error) {
+    if (requestId !== sessionRequestId || error?.name === "AbortError") return;
     state.session.error = errorMessage(error, keepOnError ? "Unknown import error." : "Unknown session loading error.");
-    if (!keepOnError) {
+    if (!keepOnError && !state.session.data) {
       Object.assign(state.session, { data: null, source: null });
       state.derived = null;
       renderSession();
     }
   } finally {
-    state.session.isLoading = false;
-    renderHero();
-    renderSessionStatus();
+    if (requestId === sessionRequestId) {
+      state.session.isLoading = false;
+      renderHero();
+      renderSessionStatus();
+    }
   }
 }
 
 function reloadSession() {
-  return loadSession(() => fetchJson(SESSION_PATH, parseSession), { kind: "synced", label: SESSION_PATH }, false);
+  const controller = new AbortController();
+  return loadSession(() => fetchJson(SESSION_PATH, parseSession, controller.signal), { kind: "synced", label: SESSION_PATH }, true, controller);
 }
 
 async function importSession(file) {
-  await loadSession(async () => parseSession(JSON.parse(await file.text())), { kind: "imported", label: file.name }, true);
+  await loadSession(async () => parseSession(JSON.parse(await file.text())), { kind: "imported", label: file.name }, true, null);
 }
 
-async function loadFeed(feed, path, parse, render, what) {
+async function loadFeed(feedKey, feed, path, parse, render, what) {
+  const requestId = ++feedRequestIds[feedKey];
   feed.isLoading = true;
   render();
   try {
-    Object.assign(feed, { summary: await fetchJson(path, parse), source: path, error: null });
+    const summary = await fetchJson(path, parse);
+    if (requestId !== feedRequestIds[feedKey]) return;
+    const previous = { ...feed };
+    Object.assign(feed, { summary, source: path, error: null, isLoading: false });
+    try {
+      render();
+    } catch (renderError) {
+      Object.assign(feed, previous, {
+        summary: previous.summary ?? null,
+        error: errorMessage(renderError, `Could not render ${what} data.`),
+        isLoading: false,
+      });
+      render();
+    }
   } catch (error) {
-    Object.assign(feed, { summary: null, source: null, error: errorMessage(error, `Unknown ${what} loading error.`) });
-  } finally {
-    feed.isLoading = false;
+    if (requestId !== feedRequestIds[feedKey]) return;
+    Object.assign(feed, { error: errorMessage(error, `Unknown ${what} loading error.`), isLoading: false });
     render();
   }
 }
 
 const reloadAgentHarness = () =>
-  loadFeed(state.agentHarness, AGENT_HARNESS_PATH, parseAgentHarness, renderAgentHarness, "agent harness");
+  loadFeed("agentHarness", state.agentHarness, AGENT_HARNESS_PATH, parseAgentHarness, renderAgentHarness, "agent harness");
 const reloadReasoning = () =>
-  loadFeed(state.reasoning, REASONING_EFFORT_PATH, parseReasoningEfforts, renderReasoning, "reasoning-effort");
+  loadFeed("reasoning", state.reasoning, REASONING_EFFORT_PATH, parseReasoningEfforts, renderReasoning, "reasoning-effort");
 
 // ---- controls -----------------------------------------------------------
 
@@ -231,12 +301,31 @@ const ACTIONS = {
   "reload-agent-harness": reloadAgentHarness,
   "reload-reasoning": reloadReasoning,
   "more-evaluations": () => {
+    const prev = state.visibleEvaluations;
     state.visibleEvaluations += EVALUATION_PAGE_SIZE;
-    renderEvaluations();
+    appendEvaluations(prev);
   },
   "more-samples": () => {
+    const prev = state.visibleSamples;
     state.visibleSamples += SAMPLE_PAGE_SIZE;
+    appendSamples(prev);
+  },
+  "clear-leaderboard-filter": () => {
+    state.leaderboardSearch = "";
+    const input = $("leaderboard-filter");
+    if (input) input.value = "";
+    setHtml($("leaderboard-rows"), leaderboardRows(filteredLeaderboard(), state.derived.benchmarkOptions));
+    input?.focus();
+  },
+  "clear-sample-filters": () => {
+    state.filters = { ...DEFAULT_FILTERS };
+    state.visibleSamples = SAMPLE_PAGE_SIZE;
+    for (const [id, key] of Object.entries(SAMPLE_FILTERS)) {
+      const el = $(id);
+      if (el) el.value = DEFAULT_FILTERS[key];
+    }
     renderSamples();
+    $("sample-search")?.focus();
   },
 };
 

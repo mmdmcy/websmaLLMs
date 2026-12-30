@@ -2,8 +2,12 @@
 
 const NUMBER_FORMATTER = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 
+export function isFiniteNumber(value) {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
 export function toNumber(value) {
-  return typeof value === "number" && Number.isFinite(value) ? value : 0;
+  return isFiniteNumber(value) ? value : 0;
 }
 
 export function toRecord(value) {
@@ -20,7 +24,7 @@ export function formatPercent(value) {
 }
 
 export function formatNullablePercent(value) {
-  return typeof value === "number" && Number.isFinite(value) ? formatPercent(value) : "-";
+  return isFiniteNumber(value) ? formatPercent(value) : "Unavailable";
 }
 
 export function formatDuration(value) {
@@ -39,7 +43,7 @@ export function formatDuration(value) {
 }
 
 export function formatMaybeDuration(value) {
-  return value === null || value === undefined || value === "" ? "-" : formatDuration(value);
+  return !isFiniteNumber(value) ? "-" : formatDuration(value);
 }
 
 export function formatNumber(value) {
@@ -47,11 +51,15 @@ export function formatNumber(value) {
 }
 
 export function formatMaybeNumber(value) {
-  return typeof value === "number" && Number.isFinite(value) ? NUMBER_FORMATTER.format(value) : "-";
+  return isFiniteNumber(value) ? NUMBER_FORMATTER.format(value) : "-";
+}
+
+export function formatMemoryMb(value) {
+  return isFiniteNumber(value) ? `${NUMBER_FORMATTER.format(value)} MB` : "Unavailable";
 }
 
 export function formatMemoryKb(value) {
-  return typeof value === "number" && Number.isFinite(value) ? `${(value / 1024).toFixed(1)} MB` : "-";
+  return isFiniteNumber(value) ? `${(value / 1024).toFixed(1)} MB` : "-";
 }
 
 export function formatDate(value) {
@@ -73,23 +81,44 @@ export function structuredText(value) {
   return typeof value === "string" ? value : JSON.stringify(value, null, 2);
 }
 
-export function complianceState(value) {
-  const rate = toNumber(value);
-  if (rate >= 0.75) {
+export function complianceState(value, options = {}) {
+  const { sampleCount, status, errorCount } = options;
+  if (status === "failed" || status === "error") {
+    return "failed";
+  }
+  if (sampleCount !== undefined) {
+    if (!isFiniteNumber(sampleCount) || sampleCount <= 0) {
+      return isFiniteNumber(errorCount) && errorCount > 0 ? "failed" : "no-samples";
+    }
+  }
+  if (!isFiniteNumber(value)) {
+    return "unavailable";
+  }
+  if (value >= 0.75) {
     return "raw-heavy";
   }
-  return rate >= 0.05 ? "mixed" : "clean";
+  return value >= 0.05 ? "mixed" : "clean";
 }
 
-const COMPLIANCE_LABELS = { "raw-heavy": "Raw-heavy", mixed: "Mixed", clean: "Clean" };
+const COMPLIANCE_LABELS = {
+  "raw-heavy": "Raw-heavy",
+  mixed: "Mixed",
+  clean: "Clean",
+  failed: "Failed",
+  "no-samples": "No samples",
+  unavailable: "Unavailable",
+};
 
-export function complianceLabel(value) {
-  return COMPLIANCE_LABELS[complianceState(value)];
+export function complianceLabel(value, options) {
+  return COMPLIANCE_LABELS[complianceState(value, options)];
 }
 
-export function complianceDetail(value) {
-  const rate = toNumber(value);
-  return rate < 0.05 ? "clean format" : `${formatPercent(rate)} raw fallback`;
+export function complianceDetail(value, options) {
+  const state = complianceState(value, options);
+  if (state === "failed") return "failed";
+  if (state === "no-samples") return "no samples";
+  if (state === "unavailable") return "format unavailable";
+  return state === "clean" ? "clean format" : `${formatPercent(value)} raw fallback`;
 }
 
 export function sampleFormatPath(sample) {
@@ -99,11 +128,24 @@ export function sampleFormatPath(sample) {
   return sample.raw_fallback_attempted ? "Fallback attempted" : "Normal response";
 }
 
-export function matrixClass(accuracy) {
-  if (accuracy >= 70) {
+export function matrixClass(accuracy, hasSamples = true) {
+  if (!hasSamples || !isFiniteNumber(accuracy)) {
+    return "matrix-cell--empty";
+  }
+  const pct = accuracy <= 1 ? accuracy * 100 : accuracy;
+  if (pct >= 70) {
     return "matrix-cell--strong";
   }
-  return accuracy >= 40 ? "matrix-cell--mid" : "matrix-cell--weak";
+  return pct >= 40 ? "matrix-cell--mid" : "matrix-cell--weak";
+}
+
+export function matrixBand(accuracy, hasSamples = true) {
+  if (!hasSamples || !isFiniteNumber(accuracy)) {
+    return "n/a";
+  }
+  const pct = accuracy <= 1 ? accuracy * 100 : accuracy;
+  if (pct >= 70) return "strong";
+  return pct >= 40 ? "mid" : "weak";
 }
 
 export function statusClass(status) {

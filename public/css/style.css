@@ -308,8 +308,27 @@ pre {
 }
 
 .hero-actions,
-.hero-status {
+.hero-status,
+.section-nav {
   padding: 0 18px 18px;
+}
+
+.section-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: 12px;
+}
+
+.section-nav a {
+  color: var(--green);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.section-nav a:hover,
+.section-nav a:focus-visible {
+  color: var(--text);
 }
 
 .hero-status {
@@ -353,11 +372,46 @@ pre {
 
 .terminal-button:hover,
 .terminal-select:hover,
-.search-input input:hover,
-.search-input input:focus,
-.terminal-select:focus {
-  outline: none;
+.search-input:hover {
   border-color: var(--green);
+}
+
+.terminal-button:focus-visible,
+.terminal-select:focus-visible,
+.terminal-details summary:focus-visible,
+.chart-data summary:focus-visible,
+a:focus-visible,
+.import-label:focus-within {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+  border-color: var(--green);
+}
+
+.search-input:focus-within {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+  border-color: var(--green);
+}
+
+.search-input input:focus {
+  outline: none;
+}
+
+.select-wrap {
+  display: block;
+  width: 100%;
+}
+
+.empty-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+  border: 1px dashed var(--border-strong);
+  background: var(--panel-strong);
+  color: var(--muted);
 }
 
 .terminal-button--accent {
@@ -507,13 +561,42 @@ pre {
 
 .chart-wrap {
   width: 100%;
-  height: 300px;
+}
+
+.chart-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .chart-svg {
   display: block;
   width: 100%;
-  height: 100%;
+  min-width: 560px;
+  height: auto;
+  aspect-ratio: 640 / 300;
+}
+
+.chart-data {
+  margin-top: 12px;
+  border: 1px solid var(--border);
+  background: var(--panel-strong);
+}
+
+.chart-data summary {
+  padding: 8px 12px;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.chart-data-table {
+  min-width: 0;
+  font-size: 12px;
+}
+
+.chart-empty {
+  padding: 24px 0;
 }
 
 .chart-grid-line {
@@ -559,6 +642,8 @@ pre {
 .search-input {
   min-width: min(380px, 100%);
   padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  background: #0d140f;
 }
 
 .search-input input {
@@ -649,11 +734,39 @@ pre {
   background: rgba(240, 127, 127, 0.08);
 }
 
+.compliance-pill--failed {
+  color: var(--red);
+  background: rgba(240, 127, 127, 0.14);
+  border-style: dashed;
+}
+
+.compliance-pill--no-samples,
+.compliance-pill--unavailable {
+  color: var(--muted);
+  background: rgba(132, 162, 141, 0.08);
+  border-style: dotted;
+}
+
 .matrix-cell {
   display: grid;
   gap: 2px;
   padding: 8px;
   min-width: 118px;
+  border-left: 3px solid transparent;
+}
+
+.matrix-cell__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.matrix-band {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
 }
 
 .matrix-cell strong {
@@ -667,14 +780,25 @@ pre {
 
 .matrix-cell--strong {
   background: rgba(93, 224, 149, 0.08);
+  border-left-color: var(--green);
+  border-left-width: 4px;
 }
 
 .matrix-cell--mid {
   background: rgba(216, 179, 91, 0.08);
+  border-left-color: var(--amber);
+  border-left-style: dashed;
 }
 
 .matrix-cell--weak {
   background: rgba(240, 127, 127, 0.08);
+  border-left-color: var(--red);
+  border-left-style: dotted;
+}
+
+.matrix-cell--empty {
+  background: rgba(132, 162, 141, 0.05);
+  border-left-color: var(--border-strong);
 }
 
 .details-list {
@@ -690,10 +814,25 @@ pre {
 .terminal-details summary {
   display: flex;
   justify-content: space-between;
+  align-items: flex-start;
   gap: 18px;
   list-style: none;
   padding: 12px 14px;
   cursor: pointer;
+}
+
+.terminal-details summary::after {
+  content: "▸";
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.4;
+  transition: transform 120ms ease;
+}
+
+.terminal-details[open] > summary::after {
+  transform: rotate(90deg);
+  color: var(--green);
 }
 
 .terminal-details summary::-webkit-details-marker {

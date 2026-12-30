@@ -78,7 +78,7 @@ export function agentHarnessPanel(state) {
 
   const totals = summary.totals ?? {};
   const sorted = [...summary.results].sort(
-    (left, right) => left.harness.localeCompare(right.harness) || left.task.localeCompare(right.task),
+    (left, right) => (left.harness ?? "").localeCompare(right.harness ?? "") || (left.task ?? "").localeCompare(right.task ?? ""),
   );
 
   const harnessRows = summary.harnesses.map((harness) => html`<tr>
@@ -113,7 +113,7 @@ export function agentHarnessPanel(state) {
     )}</div>`;
   };
 
-  return html`<section class="panel">
+  return html`<section class="panel" id="agent-harness-section">
     ${feedHeading("terminal", "Agent harness comparison", [summary.run_id, state.sourceLabel])}
     <div class="stats-grid agent-harness-stats">
       ${statCard("layers3", "Rows", formatMaybeNumber(totals.rows))}
@@ -154,11 +154,11 @@ export function reasoningEffortPanel(state) {
   const totals = summary.totals ?? {};
   const variants = [...summary.variants].sort(
     (left, right) =>
-      left.model.localeCompare(right.model) ||
+      (left.model ?? "").localeCompare(right.model ?? "") ||
       EFFORT_ORDER.indexOf(left.reasoning_effort) - EFFORT_ORDER.indexOf(right.reasoning_effort),
   );
   const results = [...summary.results].sort(
-    (left, right) => left.variant_id.localeCompare(right.variant_id) || left.task.localeCompare(right.task),
+    (left, right) => (left.variant_id ?? "").localeCompare(right.variant_id ?? "") || (left.task ?? "").localeCompare(right.task ?? ""),
   );
 
   const variantRows = variants.map((variant) => html`<tr>
@@ -183,7 +183,7 @@ export function reasoningEffortPanel(state) {
     </tr>`),
   )}</div>`;
 
-  return html`<section class="panel">
+  return html`<section class="panel" id="reasoning-section">
     ${feedHeading("gauge", "Codex reasoning-effort sweep", [summary.run_id, summary.status ?? "complete", state.sourceLabel])}
     <div class="stats-grid agent-harness-stats">
       ${statCard("layers3", "Variants", formatMaybeNumber(totals.variants))}

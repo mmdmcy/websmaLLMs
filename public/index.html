@@ -7,7 +7,7 @@
     <title>smaLLMs - Small Language Model Benchmarking Platform</title>
     <meta
       name="description"
-      content="Enterprise-grade benchmarking platform for small language models (1B–7B). Visualize performance, cost, and efficiency with clear, shareable insights."
+      content="Benchmarking platform for small local language models. Compare accuracy, latency, format compliance, and prompt-level traces across reproducible runs."
     />
     <meta name="robots" content="index, follow" />
 
@@ -20,7 +20,7 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta property="og:site_name" content="smaLLMs" />
     <meta property="og:title" content="smaLLMs - Small Language Model Benchmarking" />
-    <meta property="og:description" content="Benchmark and compare small LLMs (1B–7B) down to every prompt, response, latency trace, and cost metric." />
+    <meta property="og:description" content="Benchmark and compare small local LLMs down to every prompt, response, latency trace, and token metric." />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://smallms.com/" />
     <meta property="og:image" content="https://smallms.com/og-card.png" />
@@ -29,7 +29,7 @@
     <meta property="og:image:alt" content="smaLLMs — Small language model benchmarking platform by Katteke" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="smaLLMs - Small Language Model Benchmarking" />
-    <meta name="twitter:description" content="Benchmark and compare small LLMs (1B–7B) down to every prompt, response, latency trace, and cost metric." />
+    <meta name="twitter:description" content="Benchmark and compare small local LLMs down to every prompt, response, latency trace, and token metric." />
     <meta name="twitter:image" content="https://smallms.com/og-card.png" />
 
     <!-- Structured data: WebSite + WebApplication linked to Katteke -->
@@ -54,7 +54,7 @@
             "@id": "https://smallms.com/#app",
             "name": "smaLLMs",
             "url": "https://smallms.com/",
-            "description": "Benchmarking platform for small language models (1B–7B) with prompt-level traces, latency, cost, and evaluation metrics.",
+            "description": "Benchmarking platform for small local language models with prompt-level traces, latency, token counts, and evaluation metrics.",
             "applicationCategory": "DeveloperApplication",
             "operatingSystem": "Any (Web Browser)",
             "image": "https://smallms.com/og-card.png",
@@ -103,11 +103,10 @@
         <div class="hero-copy">
           <div class="hero-command">$ python3 smaLLMs.py run --all-local --samples 25</div>
           <div class="hero-command">$ python3 smaLLMs.py export</div>
-          <h1>Every benchmark run, all the way down to prompt and response level.</h1>
+          <h1>Every benchmark run, down to prompt and response level.</h1>
           <p>
-            The site now reads the exported session bundle directly. Keep using the current terminal aesthetic, but with a real
-            data contract behind it: leaderboard, benchmark coverage, evaluation metrics, raw sample traces, system metadata, and
-            artifact provenance in one scrollable surface.
+            Compare small local language models across leaderboards, accuracy-vs-latency charts, format-compliance ratings,
+            benchmark coverage, and raw prompt/response traces — or import any exported session JSON locally.
           </p>
         </div>
 
@@ -116,20 +115,32 @@
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
             Reload synced session
           </button>
-          <label class="terminal-button terminal-button--accent" for="session-import">
+          <label class="terminal-button terminal-button--accent import-label" for="session-import">
+            <input accept=".json,application/json" class="sr-only" id="session-import" type="file" />
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
             Import session.json
           </label>
-          <input accept=".json,application/json" class="sr-only" id="session-import" type="file" />
         </div>
+
+        <nav class="section-nav" aria-label="Dashboard sections">
+          <a href="#session-overview">Summary</a>
+          <a href="#leaderboard">Leaderboard</a>
+          <a href="#matrix">Coverage matrix</a>
+          <a href="#evaluations">Evaluations</a>
+          <a href="#samples">Samples</a>
+          <a href="#agent-harness-section">Agent harness</a>
+          <a href="#reasoning-section">Reasoning efforts</a>
+        </nav>
 
         <div class="hero-status" id="hero-status"></div>
       </header>
 
-      <div class="region" id="session-status"></div>
-      <div class="region" id="agent-harness"></div>
-      <div class="region" id="reasoning"></div>
-      <div class="region" id="session"></div>
+      <main id="main-content">
+        <div class="region" id="session-status" aria-live="polite"></div>
+        <div class="region" id="session"></div>
+        <div class="region" id="agent-harness"></div>
+        <div class="region" id="reasoning"></div>
+      </main>
       <footer class="region hero-status">
         <span>Made by <a href="https://katteke.com">Katteke</a> · <a href="https://github.com/mmdmcy/smaLLMs">smaLLMs CLI on GitHub</a> · <a href="/llms.txt">llms.txt</a></span>
       </footer>

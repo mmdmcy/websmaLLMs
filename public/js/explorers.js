@@ -4,8 +4,11 @@ import { icon } from "./icons.js";
 import {
   formatDate,
   formatDuration,
+  formatMaybeDuration,
+  formatNullablePercent,
   formatNumber,
   formatPercent,
+  isFiniteNumber,
   sampleFormatPath,
   structuredText,
   toNumber,
@@ -36,22 +39,23 @@ export function sortEvaluations(evaluations) {
 
 function evaluationBody(evaluation) {
   const metrics = evaluation.metrics ?? {};
+  const hasSamples = toNumber(metrics.sample_count) > 0;
   return html`<div class="detail-grid">
       ${infoBlock("Description", evaluation.description ?? "No description recorded.")}
       ${infoBlock("Artifact id", evaluation.evaluation_id)}
       ${infoBlock("Prompt tokens", formatNumber(metrics.total_prompt_tokens))}
       ${infoBlock("Completion tokens", formatNumber(metrics.total_completion_tokens))}
-      ${infoBlock("Avg prompt eval", formatDuration(metrics.avg_prompt_eval_duration_sec))}
-      ${infoBlock("Avg eval", formatDuration(metrics.avg_eval_duration_sec))}
-      ${infoBlock("Avg load", formatDuration(metrics.avg_load_duration_sec))}
-      ${infoBlock("Success rate", formatPercent(metrics.success_rate))}
-      ${infoBlock("Response rate", formatPercent(metrics.response_rate))}
-      ${infoBlock("Raw fallback", formatPercent(metrics.raw_fallback_rate))}
-      ${infoBlock("Fallback attempts", formatPercent(metrics.raw_fallback_attempted_rate))}
-      ${infoBlock("Avg throughput", `${toNumber(metrics.avg_tokens_per_second).toFixed(2)} tok/s`)}
+      ${infoBlock("Avg prompt eval", hasSamples ? formatMaybeDuration(metrics.avg_prompt_eval_duration_sec) : "-")}
+      ${infoBlock("Avg eval", hasSamples ? formatMaybeDuration(metrics.avg_eval_duration_sec) : "-")}
+      ${infoBlock("Avg load", hasSamples ? formatMaybeDuration(metrics.avg_load_duration_sec) : "-")}
+      ${infoBlock("Success rate", hasSamples ? formatNullablePercent(metrics.success_rate) : "No samples")}
+      ${infoBlock("Response rate", hasSamples ? formatNullablePercent(metrics.response_rate) : "No samples")}
+      ${infoBlock("Raw fallback", hasSamples ? formatNullablePercent(metrics.raw_fallback_rate) : "Unavailable")}
+      ${infoBlock("Fallback attempts", hasSamples ? formatNullablePercent(metrics.raw_fallback_attempted_rate) : "Unavailable")}
+      ${infoBlock("Avg throughput", hasSamples && isFiniteNumber(metrics.avg_tokens_per_second) ? `${metrics.avg_tokens_per_second.toFixed(2)} tok/s` : "Unavailable")}
       ${infoBlock("Embedded samples", formatNumber(evaluation.sample_count_embedded))}
     </div>
-    ${toNumber(metrics.raw_fallback_rate) >= 0.25
+    ${hasSamples && isFiniteNumber(metrics.raw_fallback_rate) && metrics.raw_fallback_rate >= 0.25
       ? html`<p class="detail-note">This evaluation relied on raw fallback parsing for ${formatPercent(metrics.raw_fallback_rate)} of samples, so the score blends task performance with answer-format compliance.</p>`
       : ""}
     ${evaluation.error ? html`<p class="status-bad detail-error">${evaluation.error}</p>` : ""}
@@ -66,30 +70,39 @@ function evaluationBody(evaluation) {
     )}</div>`;
 }
 
-export function evaluationItems(sorted, visible) {
-  const items = sorted.slice(0, visible).map((evaluation) => {
+export function evaluationSlice(sorted, start, end) {
+  return sorted.slice(start, end).map((evaluation) => {
     const metrics = evaluation.metrics ?? {};
+    const sampleCount = toNumber(metrics.sample_count);
+    const hasSamples = sampleCount > 0;
+    const complianceOpts = { sampleCount, status: evaluation.status, errorCount: metrics.error_count };
     const summary = html`<div>
-        <div class="summary-title">${evaluation.benchmark_display_name ?? evaluation.benchmark_name} · ${evaluation.model.name}</div>
+        <div class="summary-title">${evaluation.benchmark_display_name ?? evaluation.benchmark_name} · ${evaluation.model?.name ?? "unknown"}</div>
         <div class="summary-subtitle">${evaluation.dataset?.name ? String(evaluation.dataset.name) : "dataset unavailable"}</div>
       </div>
       <div class="summary-metrics">
-        <span>${formatPercent(metrics.accuracy)}</span>
-        <span>${formatDuration(metrics.avg_latency_sec)}</span>
-        <span>${formatNumber(metrics.sample_count)} samples</span>
-        ${compliancePill(metrics.raw_fallback_rate)}
+        <span>${hasSamples ? formatNullablePercent(metrics.accuracy) : "No samples"}</span>
+        <span>${hasSamples ? formatMaybeDuration(metrics.avg_latency_sec) : "-"}</span>
+        <span>${formatNumber(sampleCount)} samples</span>
+        ${compliancePill(metrics.raw_fallback_rate, complianceOpts)}
         <span class="${evaluation.status === "completed" ? "status-ok" : "status-bad"}">${evaluation.status ?? "unknown"}</span>
       </div>`;
     return lazyDetails("evaluations", summary, () => evaluationBody(evaluation));
   });
-  const more = visible < sorted.length
-    ? loadMoreButton("more-evaluations", Math.min(EVALUATION_PAGE_SIZE, sorted.length - visible), "evaluations")
+}
+
+export function evaluationMoreButton(total, visible) {
+  return visible < total
+    ? loadMoreButton("more-evaluations", Math.min(EVALUATION_PAGE_SIZE, total - visible), "evaluations")
     : "";
-  return html`<div class="details-list">${items}</div>${more}`;
+}
+
+export function evaluationItems(sorted, visible) {
+  return html`<div class="details-list" id="evaluation-list">${evaluationSlice(sorted, 0, visible)}</div><div id="evaluation-more">${evaluationMoreButton(sorted.length, visible)}</div>`;
 }
 
 export function evaluationExplorer(sorted, visible) {
-  return html`<section class="panel">
+  return html`<section class="panel" id="evaluations">
     ${panelHeading("activity", "Evaluation explorer")}
     <div id="evaluation-items">${evaluationItems(sorted, visible)}</div>
   </section>`;
@@ -161,8 +174,8 @@ function sampleBody(sample) {
     ${jsonBlock(sample, "Full sample JSON")}`;
 }
 
-export function sampleItems(filtered, visible) {
-  const items = filtered.slice(0, visible).map(({ sample, model, benchmark }) => {
+export function sampleSlice(filtered, start, end) {
+  return filtered.slice(start, end).map(({ sample, model, benchmark }) => {
     const status = sample.error ? ["status-bad", "error"] : sample.is_correct ? ["status-ok", "correct"] : ["status-warn", "incorrect"];
     const subtitle = typeof sample.question === "string"
       ? sample.question
@@ -182,21 +195,30 @@ export function sampleItems(filtered, visible) {
       </div>`;
     return lazyDetails("samples", summary, () => sampleBody(sample));
   });
-  const more = visible < filtered.length
-    ? loadMoreButton("more-samples", Math.min(SAMPLE_PAGE_SIZE, filtered.length - visible), "samples")
+}
+
+export function sampleMoreButton(total, visible) {
+  return visible < total
+    ? loadMoreButton("more-samples", Math.min(SAMPLE_PAGE_SIZE, total - visible), "samples")
     : "";
-  return html`<div class="details-list">${items}</div>${more}`;
+}
+
+export function sampleItems(filtered, visible) {
+  if (!filtered.length) {
+    return html`<div class="empty-state"><span>No samples match your current filters.</span><button class="terminal-button" data-action="clear-sample-filters" type="button">Clear filters</button></div>`;
+  }
+  return html`<div class="details-list" id="sample-list">${sampleSlice(filtered, 0, visible)}</div><div id="sample-more">${sampleMoreButton(filtered.length, visible)}</div>`;
 }
 
 export function sampleCounts(total, visible) {
   return html`<span>${formatNumber(total)} filtered samples</span><span>${formatNumber(Math.min(visible, total))} rendered</span>`;
 }
 
-function select(id, allLabel, options, value) {
-  return html`<select class="terminal-select" id="${id}">
+function select(id, label, allLabel, options, value) {
+  return html`<label class="select-wrap" for="${id}"><span class="sr-only">${label}</span><select class="terminal-select" id="${id}" aria-label="${label}">
     <option value="all">${allLabel}</option>
     ${options.map((option) => html`<option value="${option.value}"${option.value === value ? " selected" : ""}>${option.label}</option>`)}
-  </select>`;
+  </select></label>`;
 }
 
 export function sampleExplorer({ filters, modelOptions, benchmarkOptions, filtered, visible }) {
@@ -206,16 +228,16 @@ export function sampleExplorer({ filters, modelOptions, benchmarkOptions, filter
     { value: "incorrect", label: "Incorrect only" },
     { value: "errors", label: "Errors only" },
   ];
-  return html`<section class="panel">
+  return html`<section class="panel" id="samples">
     <div class="panel-heading panel-heading--space">
       <div class="panel-heading__title">${icon("fileJson")}<h2>Sample explorer</h2></div>
-      <div class="panel-heading__meta" id="sample-counts">${sampleCounts(filtered.length, visible)}</div>
+      <div class="panel-heading__meta" id="sample-counts" aria-live="polite">${sampleCounts(filtered.length, visible)}</div>
     </div>
     <div class="filter-row">
-      <label class="search-input">${icon("search", 14)}<input id="sample-search" placeholder="Search prompt, response, model, benchmark" type="search" value="${filters.search}"></label>
-      ${select("sample-model", "All models", plain(modelOptions), filters.model)}
-      ${select("sample-benchmark", "All benchmarks", plain(benchmarkOptions), filters.benchmark)}
-      ${select("sample-outcome", "All outcomes", outcomes, filters.outcome)}
+      <label class="search-input" for="sample-search">${icon("search", 14)}<span class="sr-only">Search samples</span><input id="sample-search" aria-label="Search samples" placeholder="Search prompt, response, model, benchmark" type="search" value="${filters.search}"></label>
+      ${select("sample-model", "Filter by model", "All models", plain(modelOptions), filters.model)}
+      ${select("sample-benchmark", "Filter by benchmark", "All benchmarks", plain(benchmarkOptions), filters.benchmark)}
+      ${select("sample-outcome", "Filter by outcome", "All outcomes", outcomes, filters.outcome)}
     </div>
     <div id="sample-items">${sampleItems(filtered, visible)}</div>
   </section>`;

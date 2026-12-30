@@ -10,6 +10,9 @@ function tickLabel(tick) {
 }
 
 export function accuracyLatencyChart(data) {
+  if (!data.length) {
+    return html`<p class="panel-copy chart-empty">No measured accuracy/latency points available for this session.</p>`;
+  }
   const margin = { top: 18, right: 22, bottom: 42, left: 58 };
   const innerWidth = WIDTH - margin.left - margin.right;
   const innerHeight = HEIGHT - margin.top - margin.bottom;
@@ -19,7 +22,7 @@ export function accuracyLatencyChart(data) {
   const y = (latency) => margin.top + innerHeight - (Math.max(0, latency) / yMax) * innerHeight;
   const bottom = margin.top + innerHeight;
 
-  return html`<svg aria-label="Accuracy vs latency scatter chart" class="chart-svg" role="img" viewBox="0 0 ${WIDTH} ${HEIGHT}">
+  return html`<div class="chart-scroll"><svg aria-label="Accuracy vs latency scatter chart" class="chart-svg" role="img" viewBox="0 0 ${WIDTH} ${HEIGHT}">
     ${[0, 25, 50, 75, 100].map((tick) => html`<g>
       <line class="chart-grid-line" x1="${x(tick)}" x2="${x(tick)}" y1="${margin.top}" y2="${bottom}"></line>
       <text class="chart-label" text-anchor="middle" x="${x(tick)}" y="${HEIGHT - 14}">${tick}%</text>
@@ -35,10 +38,19 @@ export function accuracyLatencyChart(data) {
     ${data.map((point) => html`<circle class="chart-mark" cx="${x(point.accuracy)}" cy="${y(point.latency)}" r="5"><title>${
       `${point.fullModel}\nAccuracy: ${point.accuracy.toFixed(1)}%\nAvg latency: ${point.latency.toFixed(2)}s\nTokens: ${formatNumber(point.tokens)}`
     }</title></circle>`)}
-  </svg>`;
+  </svg></div>
+  <details class="chart-data"><summary>Show data table</summary>
+    <table class="terminal-table chart-data-table">
+      <thead><tr><th>Model</th><th>Accuracy</th><th>Avg latency</th><th>Tokens</th></tr></thead>
+      <tbody>${data.map((p) => html`<tr><td>${p.fullModel}</td><td>${p.accuracy.toFixed(1)}%</td><td>${p.latency.toFixed(2)}s</td><td>${formatNumber(p.tokens)}</td></tr>`)}</tbody>
+    </table>
+  </details>`;
 }
 
 export function throughputChart(data) {
+  if (!data.length) {
+    return html`<p class="panel-copy chart-empty">No measured throughput values available for this session.</p>`;
+  }
   const margin = { top: 12, right: 58, bottom: 34, left: 140 };
   const innerWidth = WIDTH - margin.left - margin.right;
   const innerHeight = HEIGHT - margin.top - margin.bottom;
@@ -49,7 +61,7 @@ export function throughputChart(data) {
   const x = (value) => margin.left + (Math.max(0, value) / max) * innerWidth;
   const bottom = margin.top + innerHeight;
 
-  return html`<svg aria-label="Average throughput bar chart" class="chart-svg" role="img" viewBox="0 0 ${WIDTH} ${HEIGHT}">
+  return html`<div class="chart-scroll"><svg aria-label="Average throughput bar chart" class="chart-svg" role="img" viewBox="0 0 ${WIDTH} ${HEIGHT}">
     ${xTicks.map((tick) => html`<g>
       <line class="chart-grid-line" x1="${x(tick)}" x2="${x(tick)}" y1="${margin.top}" y2="${bottom}"></line>
       <text class="chart-label" text-anchor="middle" x="${x(tick)}" y="${HEIGHT - 12}">${tickLabel(tick)}</text>
@@ -68,5 +80,11 @@ export function throughputChart(data) {
         <text class="chart-value" x="${margin.left + barWidth + 8}" y="${textY}">${point.throughput.toFixed(1)}</text>
       </g>`;
     })}
-  </svg>`;
+  </svg></div>
+  <details class="chart-data"><summary>Show data table</summary>
+    <table class="terminal-table chart-data-table">
+      <thead><tr><th>Model</th><th>Avg throughput</th><th>Accuracy</th></tr></thead>
+      <tbody>${data.map((p) => html`<tr><td>${p.fullModel}</td><td>${p.throughput.toFixed(2)} tok/s</td><td>${p.accuracy.toFixed(1)}%</td></tr>`)}</tbody>
+    </table>
+  </details>`;
 }

@@ -27,8 +27,9 @@ export function jsonBlock(value, title) {
   return html`<div class="json-block">${title ? html`<div class="json-block__title">${title}</div>` : ""}<pre>${text}</pre></div>`;
 }
 
-export function compliancePill(rate) {
-  return html`<span class="compliance-pill compliance-pill--${complianceState(rate)}">${complianceLabel(rate)}</span>`;
+export function compliancePill(rate, options) {
+  const state = complianceState(rate, options);
+  return html`<span class="compliance-pill compliance-pill--${state}">${complianceLabel(rate, options)}</span>`;
 }
 
 export function panelHeading(iconName, title) {
